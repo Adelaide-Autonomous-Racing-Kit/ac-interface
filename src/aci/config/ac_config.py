@@ -3,7 +3,13 @@ from configparser import ConfigParser
 from pathlib import Path
 from typing import Dict
 
-from aci.config.constants import ACI_DEFAULT_CONFIG_PATH, CONFIG_FILES, CONFIG_PATHS
+from aci.config.constants import (
+    ACI_DEFAULT_CONFIG_PATH,
+    CONFIG_FILES,
+    CONFIG_PATHS,
+    CSP_GUI_FILE,
+    PROXIMITY_INDICATOR_FILE,
+)
 from aci.utils.load import load_yaml
 from loguru import logger
 
@@ -20,6 +26,7 @@ class AssettoCorsaConfigurator:
             the user has configured dynamically
         """
         self._restore_default_launch_configurations()
+        self._apply_hud_visibility()
         return self._override_default_configurations()
 
     @property
@@ -45,6 +52,35 @@ class AssettoCorsaConfigurator:
             )
             write_ini(config, override_paths.user)
         logger.info("Launch configurations now set to package defaults")
+
+    def _apply_hud_visibility(self):
+        """
+        Shows or hides everything AC draws over the scene, chosen by `hud: hidden` in the
+            interface config (default False), so captured frames can hold only the
+            rendered world
+
+        Three files cover it: the CSP UI (apps, taskbar and the driving HUD) in the
+            user's extension/gui.ini, the overlay leaderboard in gameplay.ini, and the
+            proximity arrows, whose only setting is in the AC install's
+            system/cfg/proximity_indicator.ini. They are written on every launch so a
+            run never inherits the previous run's choice. Hiding the CSP UI needs CSP;
+            AC without it ignores that file.
+        """
+        hidden = int(self._config.get("hud", {}).get("hidden", False))
+        path_roots = self._get_override_path_roots()
+        settings = {
+            Path(path_roots["user"], CSP_GUI_FILE): {"BASIC": {"HIDE_UI": hidden}},
+            Path(path_roots["steam"].parent, PROXIMITY_INDICATOR_FILE): {
+                "SETTINGS": {"HIDE": hidden}
+            },
+        }
+        if hidden:
+            gameplay_path = self._config_override_paths["gameplay.ini"].user
+            settings[gameplay_path] = {"OVERLAY_LEADERBOARD": {"ACTIVE": 0}}
+        for path, overrides in settings.items():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            write_ini(override_configuration_with_dict(path, overrides), path)
+        logger.info(f"HUD {'hidden' if hidden else 'shown'}")
 
     def _override_default_configurations(self) -> Dict:
         """

@@ -35,6 +35,9 @@ if __name__ == "__main__":
 ```
 To finish recording use a keyboard interrupt (crt+c) on the terminal running the script.
 
+Setting `hud: hidden: true` in the config hides everything Assetto Corsa draws over the scene (apps, the driving HUD, the leaderboard and the proximity arrows) so recorded frames show only the rendered world.
+Hiding the apps and driving HUD needs Custom Shaders Patch; the leaderboard and proximity arrows are hidden either way.
+
 
 # Installation
 As Assetto Corsa is a windows native application it needs be run using a compatibility tool. Currently we support using CrossOver or Steam's Proton.
