@@ -20,7 +20,6 @@ setup(
         "python-uinput",
         "PyTurboJPEG",
         "python-uinput",
-        "psycopg",
         "PyWinCtl",
     ],
     package_data={"aci": ["**/*.yaml", "**/*.sh"]},

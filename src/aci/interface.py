@@ -1,7 +1,6 @@
 import abc
 import copy
 import subprocess
-import tempfile
 import time
 import traceback
 from typing import Dict
@@ -9,8 +8,6 @@ from typing import Dict
 from aci.game_capture.inference import GameCapture
 from aci.input.controller import VirtualGamepad
 from aci.launchers import get_ac_launcher
-from aci.metrics.database.monitor import Evaluator
-from aci.metrics.database.state_logger import DatabaseStateLogger
 from aci.monitor import RestartMonitor, TerminationMonitor
 from loguru import logger
 import numpy as np
@@ -22,64 +19,6 @@ class AssettoCorsaInterface(abc.ABC):
     """
 
     def __init__(self, config: Dict):
-        # self._config["postgres"] = {
-        #    "dbname": "postgres",
-        #    "user": "postgres",
-        #    "password": "postgres",
-        #    "host": "0.0.0.0",
-        #    "port": "5432",
-        #    "table_name": "table" + next(tempfile._get_candidate_names()),
-        # }
-        # self._config["evaluation"] = {"monitors": [
-        #         # Lap time and sectors monitor
-        #         {
-        #             "name": "time",
-        #             "type": "maximum_interval",
-        #             "column": "i_current_time",
-        #             "interval_column": "normalised_car_position",
-        #             "intervals": {
-        #                 "lap": [0.0, 1.0],
-        #                 "sector_1": [0.0, 0.3],
-        #                 "sector_2": [0.3, 0.6],
-        #                 "sector_3": [0.6, 1.0],
-        #             },
-        #         },
-        #         # Average Speed monitor
-        #         {
-        #             "name": "speed",
-        #             "type": "average_interval",
-        #             "column": "speed_kmh",
-        #             "interval_column": "normalised_car_position",
-        #             "intervals": {configure_simulation],
-        #                 "sector_3": [0.6, 1.0],
-        #             },
-        #         },
-        #         # Minimum fuel monitor
-        #         {
-        #             "name": "fuel",
-        #             "type": "minimum_interval",
-        #             "column": "fuel",
-        #             "interval_column": "normalised_car_position",
-        #             "intervals": {
-        #                 "lap": [0.0, 1.0],
-        #                 "sector_1": [0.0, 0.3],
-        #                 "sector_2": [0.3, 0.6],
-        #                 "sector_3": [0.6, 1.0],
-        #             },
-        #         },
-        #         # 5 lap average monitor
-        #         # {
-        #         #    "name": "time",
-        #         #    "column": "i_current_time",
-        #         #    "interval_column": "n_completed_laps",
-        #         #    "intervals": {
-        #         #        "last_5_laps": [0, 5],
-        #         #    },
-        #         #    "by": "n_completed_laps",
-        #         # },
-        #     ]
-        # },
-        # ]}
         self._setup(config)
         self.is_running = True
 
@@ -87,7 +26,6 @@ class AssettoCorsaInterface(abc.ABC):
         self._config = copy.deepcopy(config)
         self._initialise_AC()
         self._initialise_capture()
-        self._initialise_evaluation()
         self._setup_monitors()
 
     def _setup_monitors(self):
@@ -105,50 +43,15 @@ class AssettoCorsaInterface(abc.ABC):
         self._game_capture = GameCapture(self._config)
         self._input_interface = VirtualGamepad()
 
-    def _initialise_evaluation(self):
-        self._setup_database_logger()
-        self._setup_evaluator()
-
-    def _setup_database_logger(self):
-        if "postgres" in self._config:
-            config = self._config["postgres"]
-            self._database_logger = DatabaseStateLogger(self._game_capture, config)
-        else:
-            self._database_logger = None
-
-    def _setup_evaluator(self):
-        if "evaluation" in self._config:
-            evaluation_config = self._config["evaluation"]
-            postgres_config = self._config["postgres"]
-            self._evaluator = Evaluator(evaluation_config, postgres_config)
-        else:
-            self._evaluator = None
-
     def _launch_AC(self):
         self._ac_launcher.launch_assetto_corsa()
 
     def _start_capture(self):
         self._game_capture.start()
 
-    def _start_evaluation(self):
-        if self._database_logger is not None:
-            self._database_logger.start()
-        if self._evaluator is not None:
-            self._evaluator.start()
-
     def _shutdown(self):
         self._game_capture.stop()
-        self._stop_evaluator()
-        self._stop_database_logger()
         self._shutdown_AC()
-
-    def _stop_database_logger(self):
-        if self._database_logger is not None:
-            self._database_logger.stop()
-
-    def _stop_evaluator(self):
-        if self._evaluator is not None:
-            self._evaluator.stop()
 
     def _shutdown_AC(self):
         self._ac_launcher.shutdown_assetto_corsa()
@@ -157,7 +60,6 @@ class AssettoCorsaInterface(abc.ABC):
     def run(self):
         self._launch_AC()
         self._start_capture()
-        self._start_evaluation()
         self._start_session()
         while self.is_running:
             try:
