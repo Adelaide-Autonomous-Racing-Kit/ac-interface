@@ -36,9 +36,11 @@ class AssettoCorsaRecorder(AssettoCorsaInterface):
 
     def run(self):
         """
-        Saves frames and state to disk as .jpeg, .npy file pairs
+        Saves frames and state to disk as .jpeg, .bin file pairs
             Each sequential capture is stamped with a logical clock
-            indicating their order
+            indicating their order. The .bin holds the state followed by the
+            car table when Custom Shaders Patch runs the AARKCars app, see
+            aci.utils.load.load_car_table
         """
         self.__setup_recording()
         self._launch_AC()
@@ -59,6 +61,7 @@ class AssettoCorsaRecorder(AssettoCorsaInterface):
 
     def _write_capture_to_file(self):
         observation = self.get_observation()
-        save_bytes(f"{self._save_path}/{self.frame_count}", observation["state"])
+        state = observation["state"] + observation["cars"]
+        save_bytes(f"{self._save_path}/{self.frame_count}", state)
         save_bgr0_as_jpeg(f"{self._save_path}/{self.frame_count}", observation["image"])
         self.frame_count += 1

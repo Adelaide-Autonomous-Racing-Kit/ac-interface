@@ -14,7 +14,9 @@ Enable by adding an ``agent_recording`` section to the interface config:
 
 Each kept capture ``i`` is written as ``i.bin`` (the raw combined shared-memory
 state, readable with ``aci.utils.load.load_game_state``; it holds ego_location_*,
-heading/pitch/roll, velocities and timing) and ``i.png``/``i.jpeg``. ``index.csv``
+heading/pitch/roll, velocities and timing) and ``i.png``/``i.jpeg``. When Custom Shaders
+Patch runs the AARKCars app, ``i.bin`` continues with the car table, every car's model
+transform, car ID and model file, readable with ``aci.utils.load.load_car_table``. ``index.csv``
 lists frame, wall-clock time the capture was handed to the agent, and the count of
 fresh images seen so far. The state is recorded before any INS simulation or dict
 conversion, so it is the true game state.

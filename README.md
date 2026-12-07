@@ -40,6 +40,7 @@ Hiding the apps and driving HUD needs Custom Shaders Patch; the leaderboard and 
 
 To record while an agent drives, add an `agent_recording` section with a `save_path` to the agent's config; see `aci/utils/recording.py` for its options.
 Each capture is saved as a `.bin` of the raw game state, readable with `aci.utils.load.load_game_state`, and an image.
+With Custom Shaders Patch and the AARKCars app from [ac-state](https://github.com/Adelaide-Autonomous-Racing-Kit/ac-state) installed, each `.bin` also holds every car's pose, car ID and model after the state, readable with `aci.utils.load.load_car_table`, and observations carry the same table as bytes under `cars`.
 
 
 # Installation

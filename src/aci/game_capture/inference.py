@@ -13,6 +13,7 @@ from aci.utils.recording import CaptureRecorder
 from aci.utils.state import identity, process_state, simulate_ins_readings
 from aci.utils.system_monitor import System_Monitor, track_runtime
 from acs.client import StateClient
+from acs.shared_memory.ac import cars
 from acs.shared_memory.ac.combined import COMBINED_DATA_TYPES
 import numpy as np
 
@@ -35,18 +36,26 @@ class GameCapture(mp.Process):
         Blocking access that waits until a new image from the game is received before
             returning a capture dictionary
 
-        :return: {Dictionary image: BGR image as np.array, state: bytes}
+        The car table (`acs.shared_memory.ac.cars`, every car's pose when Custom Shaders Patch runs
+            the AARKCars app) is recorded after the state, and returned raw under `cars`.
+
+        :return: {Dictionary image: BGR image as np.array, state: bytes, cars: bytes}
         :rtype: Dict[str : np.array, Union[bytes, Dict]]
         """
         self._wait_for_fresh_capture()
 
-        image, state = self._get_capture()
+        image, state, car_table = self._get_capture()
         self.is_stale = True
         is_image_stale = self._is_cached_image_stale
-        self._maybe_record(image, state, is_image_stale)
+        self._maybe_record(image, state + car_table, is_image_stale)
         state = self._state_transform(state, self._simulated_INS)
         self._is_cached_image_stale = True
-        return {"state": state, "image": image, "is_image_stale": is_image_stale}
+        return {
+            "state": state,
+            "image": image,
+            "is_image_stale": is_image_stale,
+            "cars": car_table,
+        }
 
     def _maybe_record(self, image: np.array, state: bytes, is_image_stale: bool):
         """
@@ -64,8 +73,8 @@ class GameCapture(mp.Process):
         mp_buffer = self._shared_state_buffer
         with image_mp_array.get_lock():
             self._maybe_update_image()
-            state = self._copy_state(mp_buffer)
-        return self._image, state
+            state, car_table = self._copy_state(mp_buffer)
+        return self._image, state, car_table
 
     def _maybe_update_image(self):
         _, image_np_array = self._shared_image_buffer
@@ -78,7 +87,10 @@ class GameCapture(mp.Process):
         self._image = image.copy()
 
     def _copy_state(self, mp_buffer):
-        return mp_buffer.buf[:].tobytes()
+        state_size = self.state_size
+        state = mp_buffer.buf[:state_size].tobytes()
+        car_table = cars.trim(mp_buffer.buf[state_size:].tobytes())
+        return state, car_table
 
     def _wait_for_fresh_capture(self):
         while self.is_stale:
@@ -108,8 +120,15 @@ class GameCapture(mp.Process):
         return image is not None
 
     def _update_state(self, state: Dict):
+        """
+        Stores the state followed by the car table. An empty table (no Custom Shaders Patch, or an
+            older state server) clears the table header, so no stale cars are read back.
+        """
         mp_buffer = self._shared_state_buffer
-        mp_buffer.buf[:] = state["state"]
+        state_size = self.state_size
+        mp_buffer.buf[:state_size] = state["state"]
+        car_table = state.get("cars") or bytes(cars.HEADER_BYTES)
+        mp_buffer.buf[state_size : state_size + len(car_table)] = car_table
 
     @property
     def state_bytes(self) -> bytes:
@@ -122,7 +141,7 @@ class GameCapture(mp.Process):
         image_mp_array, _ = self._shared_image_buffer
         mp_buffer = self._shared_state_buffer
         with image_mp_array.get_lock():
-            state = mp_buffer.buf[:].tobytes()
+            state = mp_buffer.buf[: self.state_size].tobytes()
         return state
 
     @property
@@ -307,8 +326,12 @@ class GameCapture(mp.Process):
         self._shared_state_buffer = SharedMemory(create=True, size=self.buffer_size)
 
     @property
-    def buffer_size(self):
+    def state_size(self):
         return np.dtype(COMBINED_DATA_TYPES).itemsize
+
+    @property
+    def buffer_size(self):
+        return self.state_size + cars.TABLE_BYTES
 
     def __setup_shared_flags(self):
         self._is_stale = mp.Value("i", True)
