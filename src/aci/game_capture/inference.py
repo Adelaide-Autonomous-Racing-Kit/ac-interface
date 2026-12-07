@@ -9,6 +9,7 @@ from aci.config.constants import CAPTURE_CONFIG_FILE
 from aci.game_capture.video.pyav_capture import ImageStream
 from aci.utils.ins import SimulatedINS
 from aci.utils.load import load_yaml
+from aci.utils.recording import CaptureRecorder
 from aci.utils.state import identity, process_state, simulate_ins_readings
 from aci.utils.system_monitor import System_Monitor, track_runtime
 from acs.client import StateClient
@@ -42,9 +43,21 @@ class GameCapture(mp.Process):
         image, state = self._get_capture()
         self.is_stale = True
         is_image_stale = self._is_cached_image_stale
+        self._maybe_record(image, state, is_image_stale)
         state = self._state_transform(state, self._simulated_INS)
         self._is_cached_image_stale = True
         return {"state": state, "image": image, "is_image_stale": is_image_stale}
+
+    def _maybe_record(self, image: np.array, state: bytes, is_image_stale: bool):
+        """
+        Hands the capture to the `agent_recording` recorder, if one is configured. The recorder
+            is created on first use so its writer threads live in the process consuming captures.
+        """
+        if self._recording_config is None:
+            return
+        if self._recorder is None:
+            self._recorder = CaptureRecorder(self._recording_config)
+        self._recorder.record(image, state, is_image_stale)
 
     def _get_capture(self):
         image_mp_array, _ = self._shared_image_buffer
@@ -218,6 +231,9 @@ class GameCapture(mp.Process):
         """
         self.is_running = False
         self._shared_state_buffer.unlink()
+        if self._recorder is not None:
+            self._recorder.stop()
+            self._recorder = None
 
     def __setup(self, config: Dict):
         self.__setup_configuration(config)
@@ -232,6 +248,8 @@ class GameCapture(mp.Process):
         n_channels = 4 if self._image_stream_config["image_format"] == "BGR0" else 3
         self._image_shape = (height, width, n_channels)
         self._is_cached_image_stale = True
+        self._recording_config = config.get("agent_recording")
+        self._recorder = None
 
     def __setup_state_postprocessing(self):
         self._simulated_INS = SimulatedINS()
