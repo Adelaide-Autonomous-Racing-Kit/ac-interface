@@ -37,6 +37,9 @@ CONFIG_FILES = [
     "controls.ini",
 ]
 
+CSP_GUI_FILE = "extension/gui.ini"
+PROXIMITY_INDICATOR_FILE = "system/cfg/proximity_indicator.ini"
+
 # Proton filepaths
 PROTON_STEAM_ROOT_PATH = Path(Path.home(), ".local/share/Steam/steamapps")
 PROTON_C_DRIVE_PATH = Path(PROTON_STEAM_ROOT_PATH, "compatdata/244210/pfx/drive_c")
