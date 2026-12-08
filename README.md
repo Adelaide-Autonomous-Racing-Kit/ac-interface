@@ -87,8 +87,10 @@ Crossover will complain that the program did not install sucessfully but git wil
 
 Install the state server into the bottle by ruinning:
 ```
-/opt/cxoffice/bin/wine --bottle Assetto_Corsa --cx-app pip install git+https://github.com/Adelaide-Autonomous-Racing-Challenge/ac-state.git
+/opt/cxoffice/bin/wine --bottle Assetto_Corsa --cx-app pip install git+https://github.com/Adelaide-Autonomous-Racing-Kit/ac-state.git@v1.1
 ```
+
+To record the other cars in the session, install [Custom Shaders Patch](https://acstuff.ru/patch/) (see Optional Setup), download `AARKCars.zip` from the [ac-state release](https://github.com/Adelaide-Autonomous-Racing-Kit/ac-state/releases) and unzip it into `apps/lua/` in the Assetto Corsa folder, `~/.cxoffice/Assetto_Corsa/drive_c/Program Files (x86)/Steam/steamapps/common/assettocorsa`.
 
 In linux, do this to make sure the python uinput module has access to the kernel uinput module. 
 ```bash
@@ -138,9 +140,10 @@ To check if this is working go into a practice race and set the time to 22:00. I
 
 
 ### Additional Setup
- - Download the Assetto Corsa State server executable, `ac-state.exe`, from the latest [github release](https://github.com/Adelaide-Autonomous-Racing-Kit/ac-state/releases)
+ - Download the Assetto Corsa State server executable, `ac-state.exe`, from the latest [github release](https://github.com/Adelaide-Autonomous-Racing-Kit/ac-state/releases) (v1.1 or later)
  - Place `ac-state.exe` into `$HOME/.local/share/Steam/steamapps/common/assettocorsa`
  This will make the state server available to when Assetto Corsa is launched
+ - To record the other cars in the session, install Custom Shaders Patch (see Optional Setup), download `AARKCars.zip` from the same release and unzip it into `$HOME/.local/share/Steam/steamapps/common/assettocorsa/apps/lua`
 
 ### Optional Setup
 #### Content Manager
